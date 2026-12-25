@@ -1,0 +1,10 @@
+[Unit]
+Description=每天检查 LTX 网站会话有效期
+
+[Timer]
+OnCalendar=*-*-* 08,16:25:00 Asia/Shanghai
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,56 @@
+name: Deploy check-in service
+
+on:
+  push:
+    branches: ['master']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 'production'
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify application files
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check application syntax
+        run: |
+          python3 -m py_compile checkin.py console.py deploy/ltxlib-renew deploy/browser/visit.py deploy/auto-renew.py
+          node --check web/app.js
+          bash -n deploy/ltxlib-import
+          bash -n deploy/release
+          sh -n deploy/ltx-cert-renew
+  deploy:
+    name: Deploy application
+    if: github.ref == 'refs/heads/master'
+    needs: verify
+    runs-on: 'ubuntu-latest'
+    environment: 'production'
+    timeout-minutes: 5
+    steps:
+      - name: Deploy verified revision
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          umask 077
+          key="$(mktemp)"
+          hosts="$(mktemp)"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" >"$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >"$hosts"
+          unset DEPLOY_KEY DEPLOY_KNOWN_HOSTS
+          ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$hosts" \
+            "ltx-deploy@$DEPLOY_HOST" "$GITHUB_SHA"

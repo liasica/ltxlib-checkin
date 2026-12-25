@@ -1,0 +1,29 @@
+[Unit]
+Description=LTXLib 每日签到
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=6h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=ltx-checkin
+UMask=0027
+RuntimeDirectory=ltxlib-checkin
+RuntimeDirectoryMode=0700
+StateDirectory=ltxlib-checkin
+StateDirectoryMode=0750
+LoadCredentialEncrypted=session:/etc/credstore.encrypted/ltxlib-checkin
+ExecStart=/usr/bin/python3 -I /opt/ltxlib-checkin/releases/current/checkin.py --run
+ExecStartPost=+/usr/local/sbin/ltxlib-import --rotate
+TimeoutStartSec=3min
+Restart=on-failure
+RestartSec=30min
+RestartPreventExitStatus=77
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0

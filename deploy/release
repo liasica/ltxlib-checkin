@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin
+umask 022
+revision=${SSH_ORIGINAL_COMMAND:-}
+[[ $revision =~ ^[0-9a-f]{40}$ ]] || exit 64
+read -r repository < /etc/ltxlib-checkin/repository
+read -r domain < /etc/ltxlib-checkin/domain
+[[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || exit 64
+[[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || exit 64
+cd /opt/ltxlib-checkin/releases
+exec 9>.deploy.lock
+flock -w 90 9
+cache=/var/lib/ltx-deploy/source.git
+if [[ ! -d $cache ]]; then
+    git init -q --bare -b master "$cache"
+fi
+git --git-dir="$cache" fetch --quiet --no-tags --depth=1 "https://github.com/$repository.git" refs/heads/master
+[[ $(git --git-dir="$cache" rev-parse FETCH_HEAD) == "$revision" ]] || {
+    echo '待部署提交与主分支不一致'
+    exit 1
+}
+stage=$(mktemp -d .build.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+git --git-dir="$cache" archive "$revision" checkin.py console.py web | tar -xf - -C "$stage"
+if [[ -n $(find "$stage" -type l -print -quit) ]]; then
+    echo '应用文件不允许使用软链接'
+    exit 1
+fi
+for file in checkin.py console.py web/index.html web/style.css web/app.js web/mark.svg; do
+    test -s "$stage/$file"
+done
+chmod 755 "$stage"
+chmod -R a+rX "$stage"
+if [[ ! -d $revision ]]; then
+    mv "$stage" "$revision"
+fi
+previous=$(readlink current)
+switch_release() {
+    ln -sfn "$1" .next
+    mv -Tf .next current
+    sudo -n /usr/bin/systemctl restart ltxlib-console.service
+}
+verify_release() {
+    local status
+    for _ in {1..15}; do
+        status=$(curl --max-time 4 --silent -o /dev/null --write-out '%{http_code}' \
+            --resolve "$domain:443:127.0.0.1" "https://$domain/api/history") || status=0
+        if [[ $status == 401 ]] &&
+           curl --max-time 4 --silent --fail --resolve "$domain:443:127.0.0.1" "https://$domain/" |
+               cmp -s - current/web/index.html &&
+           systemctl is-active --quiet ltxlib-checkin.timer; then
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+if ! switch_release "$revision" || ! verify_release; then
+    switch_release "$previous"
+    echo '部署检查失败，已切回上一个版本'
+    exit 1
+fi
+if [[ $previous =~ ^[0-9a-f]{40}$ && $previous != "$revision" ]]; then
+    rm -rf -- "$previous"
+fi
+echo "已部署提交 $revision"

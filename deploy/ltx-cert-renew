@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ "${RENEWED_LINEAGE:-}" = /etc/letsencrypt/live/__DOMAIN__ ]; then
+    /usr/sbin/nginx -t -q
+    /usr/bin/systemctl reload nginx
+fi

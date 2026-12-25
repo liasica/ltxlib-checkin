@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>LTX 签到控制台</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="refresh" viewBox="0 0 24 24">
+        <path d="M20 4v6h-6M4 20v-6h6M5.3 8a8 8 0 0 1 13-2L20 9M4 15l2 3a8 8 0 0 0 12.7-2" />
+      </symbol>
+      <symbol id="logout" viewBox="0 0 24 24">
+        <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m6-13 5 5-5 5m4-5H9" />
+      </symbol>
+      <symbol id="left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" /></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" /></symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3.5 2" />
+      </symbol>
+      <symbol id="key" viewBox="0 0 24 24">
+        <path d="M9 17H6v3H3v-5l6.6-6.6A6 6 0 1 1 15.5 14L12 17H9Z" />
+        <circle cx="16.5" cy="7.5" r="1" />
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+    </svg>
+    <div id="loading" role="status"><img src="/mark.svg" alt="LTX" width="48" height="48" /></div>
+    <main id="login" hidden>
+      <form id="login-form">
+        <img width="52" height="52" src="/mark.svg" alt="" />
+        <h1>LTX 签到控制台</h1>
+        <label for="password">访问密码</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          name="password"
+          required
+          maxlength="128"
+          placeholder="输入控制台访问密码"
+        />
+        <p id="login-error" role="alert"></p>
+        <button class="solid" type="submit">
+          登录 <svg><use href="#arrow" /></svg>
+        </button>
+      </form>
+    </main>
+    <div id="dashboard" hidden>
+      <header>
+        <div class="wrap bar">
+          <div class="brand">
+            <img width="36" height="36" src="/mark.svg" alt="" /><b>LTX</b><i></i>签到控制台
+          </div>
+          <div class="tools">
+            <span id="timer" class="running"></span>
+            <button class="icon" id="reload" title="刷新记录" aria-label="刷新记录">
+              <svg><use href="#refresh" /></svg>
+            </button>
+            <button id="change-password" aria-haspopup="dialog" title="修改密码" aria-label="修改密码">
+              <svg><use href="#key" /></svg><span>修改密码</span>
+            </button>
+            <button class="icon" id="exit" title="退出登录" aria-label="退出登录">
+              <svg><use href="#logout" /></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+      <main class="wrap content">
+        <p id="notice" role="alert" hidden></p>
+        <div class="overview">
+          <section class="summary" aria-label="今日概览">
+            <div class="hero">
+              <div class="lead">
+                <p id="date"></p>
+                <h1 id="status"></h1>
+                <p id="last"></p>
+              </div>
+              <svg viewBox="0 0 240 180" class="illustration" aria-hidden="true">
+                <circle
+                  cx="125"
+                  cy="93"
+                  r="81"
+                  fill="none"
+                  stroke="#7fb09a"
+                  stroke-dasharray="1 6"
+                  stroke-width="1.7"
+                />
+                <path
+                  d="M22 80h14m-7-7v14m158-60h11m-5.5-5.5v11m-5 72h20m-10-10v20"
+                  fill="none"
+                  stroke="#c4ef84"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <g transform="rotate(-10 120 90)">
+                  <rect x="60" y="44" width="119" height="108" rx="15" fill="#72a994" />
+                  <rect
+                    x="60"
+                    y="39"
+                    width="119"
+                    height="108"
+                    rx="15"
+                    fill="#d2e4d9"
+                    stroke="#133f36"
+                    stroke-width="2"
+                  />
+                  <rect x="60" y="32" width="119" height="108" rx="15" fill="#f8f9ef" />
+                  <path d="M60 60V47q0-15 15-15h89q15 0 15 15v13" fill="#c5f188" />
+                  <g stroke="#143e36" stroke-width="7" stroke-linecap="round">
+                    <path d="M89 24v18m61-18v18" />
+                  </g>
+                  <g stroke="#ecffdb" stroke-width="3.6" stroke-linecap="round">
+                    <path d="M89 24v16m61-16v16" />
+                  </g>
+                  <text
+                    id="sheet-day"
+                    x="118"
+                    y="122"
+                    fill="#124136"
+                    font-size="62"
+                    font-weight="750"
+                    text-anchor="middle"
+                  ></text>
+                </g>
+                <g id="sheet-check">
+                  <circle cx="174" cy="130" r="28" fill="#c6f782" stroke="#103e34" stroke-width="4" />
+                  <path
+                    d="m162 130 8 8 16-17"
+                    fill="none"
+                    stroke="#103e34"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="5.7"
+                  />
+                </g>
+              </svg>
+              <dl class="metrics">
+                <div>
+                  <dt>当前贡献值</dt>
+                  <dd id="score"></dd>
+                </div>
+                <div>
+                  <dt>累计签到</dt>
+                  <dd id="total"></dd>
+                </div>
+                <div>
+                  <dt>本月签到天数</dt>
+                  <dd id="month-count"></dd>
+                </div>
+              </dl>
+            </div>
+            <div class="panel settings">
+              <div>
+                <span
+                  ><svg><use href="#clock" /></svg>下次执行</span
+                ><strong id="next"></strong>
+              </div>
+              <div>
+                <span
+                  ><svg><use href="#key" /></svg>验证有效期</span
+                ><button id="renew" aria-haspopup="dialog">
+                  <strong id="expiry"></strong><svg><use href="#right" /></svg>
+                </button>
+              </div>
+              <div>
+                <span
+                  ><svg><use href="#refresh" /></svg>自动续期</span
+                >
+                <button id="renew-status" aria-haspopup="dialog">
+                  <strong id="renew-label"></strong><svg><use href="#right" /></svg>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="panel calendar" aria-label="签到日历">
+            <div class="row">
+              <h2 id="month"></h2>
+              <div class="tools">
+                <button id="prev" class="icon" aria-label="上个月">
+                  <svg><use href="#left" /></svg>
+                </button>
+                <button id="today" aria-label="返回本月">本月</button>
+                <button id="forward" class="icon" aria-label="下个月">
+                  <svg><use href="#right" /></svg>
+                </button>
+              </div>
+            </div>
+            <div class="week" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span
+              ><span>日</span>
+            </div>
+            <div id="days"></div>
+            <div class="legend">
+              <span class="success">自动签到</span><span class="already">已签到</span
+              ><span class="error">失败</span>
+            </div>
+          </section>
+        </div>
+        <section class="panel records">
+          <div class="row">
+            <div class="title">
+              <h2>签到记录</h2>
+              <span id="count"></span><button id="clear-date" hidden></button>
+            </div>
+            <select id="filter" aria-label="筛选签到状态">
+              <option value="all">全部状态</option>
+              <option value="success">自动签到</option>
+              <option value="already">已签到</option>
+              <option value="error">失败</option>
+            </select>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>检查时间</th>
+                <th>签到状态</th>
+                <th>本次增加</th>
+                <th>贡献值</th>
+                <th>执行详情</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="empty" hidden>没有符合条件的签到记录</p>
+          <div id="pagination" class="tools" hidden>
+            <button id="earlier" class="icon" aria-label="上一页">
+              <svg><use href="#left" /></svg>
+            </button>
+            <span id="page-no"></span>
+            <button id="later" class="icon" aria-label="下一页">
+              <svg><use href="#right" /></svg>
+            </button>
+          </div>
+        </section>
+        <footer><span>北京时间（UTC+8）</span><span id="updated"></span></footer>
+      </main>
+    </div>
+    <dialog id="password-dialog" aria-labelledby="password-title">
+      <form id="change-form">
+        <div class="row">
+          <h2 id="password-title">修改控制台密码</h2>
+          <button class="icon" id="close-password" type="button" aria-label="关闭">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </div>
+        <p>修改后，其他设备需要重新登录控制台。</p>
+        <label
+          >当前密码<input
+            id="current"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+        /></label>
+        <label
+          >新密码<input
+            id="new"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="12"
+            maxlength="128"
+            placeholder="12 至 128 个字符"
+        /></label>
+        <label
+          >确认新密码<input
+            id="confirm"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="12"
+            maxlength="128"
+        /></label>
+        <p id="password-error" role="alert"></p>
+        <button class="solid" type="submit">保存新密码</button>
+      </form>
+    </dialog>
+    <dialog id="renew-dialog">
+      <form method="dialog">
+        <div class="row">
+          <h2>网站会话</h2>
+          <button class="icon" aria-label="关闭">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </div>
+        <p id="validity"></p>
+        <p id="renew-info"></p>
+        <p id="renew-next"></p>
+        <details id="manual">
+          <summary>网站要求本人验证时如何更新</summary>
+          <ol>
+            <li>在 Mac 终端中输入下方命令，暂不按回车。</li>
+            <li>
+              登录<a href="https://ltxlib.dpdns.org/" target="_blank" rel="noopener noreferrer">资源库</a
+              >并完成验证。用浏览器扩展复制该站的 Netscape 格式 Cookie。
+            </li>
+            <li>回到终端按回车。服务器会核对账号并检查当天的签到状态。</li>
+          </ol>
+          <div class="command"><code>~/.local/bin/ltxlib-renew</code></div>
+        </details>
+        <button class="solid" value="done">关闭</button>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

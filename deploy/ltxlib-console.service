@@ -1,0 +1,25 @@
+[Unit]
+Description=LTX 签到记录控制台
+After=network.target
+
+[Service]
+User=ltx-console
+SupplementaryGroups=ltx-checkin
+WorkingDirectory=/opt/ltxlib-checkin/releases/current
+StateDirectory=ltxlib-console
+StateDirectoryMode=0700
+UMask=0077
+LoadCredentialEncrypted=console:/etc/credstore.encrypted/ltxlib-console
+ExecStart=/usr/bin/gunicorn --no-control-socket --workers 1 --threads 3 --bind 127.0.0.1:18748 console:app
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

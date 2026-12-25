@@ -1,0 +1,16 @@
+[Unit]
+Description=LTX 网站会话续期
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=ltxlib-renew
+StateDirectoryMode=0755
+LoadCredentialEncrypted=session:/etc/credstore.encrypted/ltxlib-checkin
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/ltxlib-auto-renew
+TimeoutStartSec=7min
+PrivateTmp=yes
+ProtectHome=yes
+LimitCORE=0

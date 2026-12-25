@@ -1,0 +1,10 @@
+[Unit]
+Description=每天东京时间 10:15 执行 LTXLib 签到
+
+[Timer]
+OnCalendar=*-*-* 10:15:00 Asia/Tokyo
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

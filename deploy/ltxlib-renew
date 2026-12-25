@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+import os
+import re
+import subprocess
+import sys
+import time
+
+cookies = {}
+for line in subprocess.check_output(["/usr/bin/pbpaste"]).decode().splitlines():
+    fields = line.removeprefix("#HttpOnly_").split("\t")
+    if len(fields) != 7 or fields[0] != "ltxlib.dpdns.org" or fields[2] != "/":
+        continue
+    _, _, _, secure, expires, name, value = fields
+    if name not in {"ltx_u", "ltx_pass"}:
+        continue
+    if secure != "TRUE" or not expires.isdigit() or int(expires) <= time.time():
+        sys.exit("会话已过期，请登录资源库并重新导出")
+    if re.fullmatch(r"[A-Za-z0-9_.=-]+", value):
+        cookies[name] = value
+if len(cookies) != 2:
+    sys.exit("请先复制资源库的 Netscape 格式 Cookie")
+data = "; ".join(f"{name}={value}" for name, value in cookies.items())
+sys.exit(subprocess.run(
+    ["ssh", "-T", "-o", "BatchMode=yes", os.environ.get("LTX_SSH_HOST", "ltx-host"), "/usr/local/sbin/ltxlib-import"],
+    input=data.encode(),
+).returncode)

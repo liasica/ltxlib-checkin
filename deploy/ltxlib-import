@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+rotate=${1:-}
+pending=/run/ltxlib-checkin/session
+if [[ $rotate == --rotate && ! -s $pending ]]; then
+    exit 0
+fi
+cd /etc/credstore.encrypted
+exec 9>/run/lock/ltxlib-import.lock
+flock -w 60 9
+candidate=$(mktemp .ltxlib.XXXXXXXX)
+trap 'rm -f "$candidate"' EXIT
+if [[ $rotate == --rotate ]]; then
+    runuser -u ltx-checkin -- head -c 8192 "$pending"
+else
+    head -c 8192
+fi | systemd-creds encrypt --name=session --with-key=host - - >"$candidate"
+systemd-creds decrypt --name=session "$candidate" - | runuser -u ltx-checkin -- /usr/bin/python3 -I /opt/ltxlib-checkin/releases/current/checkin.py --status
+mv -f "$candidate" ltxlib-checkin
+flock -u 9
+if [[ $rotate == --rotate || $rotate == --rotate-only ]]; then
+    echo '已保存网站下发的新会话'
+    exit 0
+fi
+if systemctl is-failed --quiet ltxlib-checkin.service; then
+    systemctl reset-failed ltxlib-checkin.service
+fi
+systemctl start ltxlib-checkin.service
+echo '已更新会话并检查今日签到状态'
