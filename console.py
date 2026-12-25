@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -109,6 +110,31 @@ def logout():
     return "", 204
 
 
+def proxy_command(command):
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(2)
+        client.connect("/run/ltxlib-proxy/control.sock")
+        client.sendall(json.dumps(command, ensure_ascii=False).encode() + b"\n")
+        with client.makefile("rb") as output:
+            return json.load(output)
+
+
+@app.route("/api/proxy", methods=["GET", "POST"])
+def manage_proxy():
+    command = {"action": "status"}
+    if request.method == "POST":
+        command = request.get_json()
+        if not isinstance(command, dict) or command.get("action") not in ("save", "select", "refresh"):
+            abort(400)
+        if command["action"] == "save" and not isinstance(command.get("url"), str):
+            abort(400)
+    try:
+        result = proxy_command(command)
+    except (ValueError, OSError):
+        return jsonify(error="代理服务未启动或连接超时"), 503
+    return jsonify(result), 200 if "active" in result else 409
+
+
 def next_run(unit="ltxlib-checkin.timer"):
     try:
         output = subprocess.check_output([
@@ -125,13 +151,21 @@ def next_run(unit="ltxlib-checkin.timer"):
 
 @app.get("/api/history")
 def history():
-    with sqlite3.connect("file:/var/lib/ltxlib-checkin/history.sqlite3?mode=ro", uri=True) as db:
-        db.row_factory = sqlite3.Row
-        rows = db.execute("SELECT created, result, score, delta, total, message, expiry FROM runs ORDER BY id DESC")
-        data = [dict(row) for row in rows]
+    database = Path("/var/lib/ltxlib-checkin/history.sqlite3")
+    data = []
+    if database.exists():
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("SELECT created, result, score, delta, total, message, expiry FROM runs ORDER BY id DESC")
+            data = [dict(row) for row in rows]
     try:
         renewal = json.loads(Path("/var/lib/ltxlib-renew/status.json").read_text())
         renewal["next"] = next_run("ltxlib-renew.timer")
     except (OSError, ValueError, TypeError):
         renewal = None
-    return jsonify(records=data, now=int(time.time()), next=next_run(), renewal=renewal)
+    try:
+        proxy = proxy_command({"action": "status"})
+        proxy = {key: proxy[key] for key in ("active", "busy", "error", "updated")}
+    except (ValueError, OSError, KeyError):
+        proxy = None
+    return jsonify(records=data, now=int(time.time()), next=next_run(), renewal=renewal, proxy=proxy)

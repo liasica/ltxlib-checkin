@@ -36,6 +36,7 @@ class Client:
     def __init__(self, cookie):
         self.http = requests.Session()
         self.http.trust_env = False
+        self.http.proxies = {"https": "http://127.0.0.1:18849"}
         self.http.headers.update({
             "User-Agent": "LTXLibCheckin/1.0 (personal client)",
             "Referer": ORIGIN + "/",
@@ -179,6 +180,8 @@ def main(mode):
         code, message = 77, str(error)
     except RuntimeError as error:
         code, message = 1, str(error)
+    except requests.exceptions.ProxyError:
+        code, message = 1, "VLESS 代理不可用，请检查代理订阅"
     except requests.RequestException as error:
         code, message = 1, f"请求失败，{type(error).__name__}"
     except (KeyError, TypeError, ValueError, AttributeError, OSError, InvalidTag):

@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - name: Check application syntax
         run: |
-          python3 -m py_compile checkin.py console.py deploy/ltxlib-renew deploy/browser/visit.py deploy/auto-renew.py
+          python3 -m py_compile checkin.py console.py deploy/ltxlib-renew deploy/browser/visit.py deploy/auto-renew.py deploy/proxy.py
           node --check web/app.js
           bash -n deploy/ltxlib-import
           bash -n deploy/release

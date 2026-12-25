@@ -1,6 +1,6 @@
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    chromium chromium-sandbox ca-certificates fonts-wqy-zenhei python3 xvfb xauth \
+    chromium chromium-sandbox ca-certificates fonts-wqy-zenhei python3 socat xvfb xauth \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 32177 ltx
 ADD --checksum=sha256:5668d856b797d4a5b1fea6cf9cf087c0aefcc157e328b56718bee5c8a712e9aa https://registry.npmjs.org/agent-browser/-/agent-browser-0.39.4.tgz /tmp/agent-browser.tgz

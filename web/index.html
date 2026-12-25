@@ -23,6 +23,11 @@
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3.5 2" />
       </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </symbol>
       <symbol id="key" viewBox="0 0 24 24">
         <path d="M9 17H6v3H3v-5l6.6-6.6A6 6 0 1 1 15.5 14L12 17H9Z" />
         <circle cx="16.5" cy="7.5" r="1" />
@@ -177,6 +182,14 @@
                   <strong id="renew-label"></strong><svg><use href="#right" /></svg>
                 </button>
               </div>
+              <div>
+                <span
+                  ><svg><use href="#globe" /></svg>代理订阅</span
+                >
+                <button id="proxy" aria-haspopup="dialog" aria-label="管理代理订阅">
+                  <strong id="proxy-label"></strong><svg><use href="#right" /></svg>
+                </button>
+              </div>
             </div>
           </section>
           <section class="panel calendar" aria-label="签到日历">
@@ -281,6 +294,48 @@
         <p id="password-error" role="alert"></p>
         <button class="solid" type="submit">保存新密码</button>
       </form>
+    </dialog>
+    <dialog id="proxy-dialog" aria-labelledby="proxy-title">
+      <div class="row">
+        <h2 id="proxy-title">代理订阅</h2>
+        <button class="icon" id="close-proxy" type="button" aria-label="关闭">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <p>签到和会话续期共用当前节点。代理不可用时停止请求。</p>
+      <div class="row proxy-summary">
+        <strong id="proxy-state"></strong>
+        <button id="proxy-refresh" type="button">
+          <svg><use href="#refresh" /></svg>刷新订阅
+        </button>
+      </div>
+      <p id="proxy-updated"></p>
+      <label for="node">代理节点</label>
+      <div class="proxy-actions">
+        <select id="node"></select>
+        <button type="button" id="proxy-apply">切换</button>
+      </div>
+      <p id="proxy-checked"></p>
+      <form id="proxy-form" autocomplete="off">
+        <label for="subscription">订阅链接</label>
+        <input
+          id="subscription"
+          type="password"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="1800"
+          required
+          placeholder="输入 HTTPS 订阅链接"
+        />
+        <p>
+          支持明文或 Base64 格式的 VLESS 订阅（WebSocket + TLS）。每 24
+          小时刷新一次。保存新链接时先测试首个节点。
+        </p>
+        <button class="solid" id="proxy-save" type="submit">保存并启用</button>
+      </form>
+      <p id="proxy-message" role="status"></p>
     </dialog>
     <dialog id="renew-dialog">
       <form method="dialog">

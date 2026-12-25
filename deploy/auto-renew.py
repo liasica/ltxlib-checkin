@@ -14,11 +14,14 @@ HISTORY = "file:/var/lib/ltxlib-checkin/history.sqlite3?mode=ro"
 VISIT = [
     "/usr/bin/docker", "run", "--rm", "--init", "--pull=never",
     "--cap-drop=ALL", "--security-opt=no-new-privileges", "--read-only", "--log-driver=none",
+    "--network=none",
+    "--mount", "type=bind,src=/run/ltxlib-proxy/browser.sock,dst=/run/ltx-egress.sock,readonly",
+    "--env", "AGENT_BROWSER_PROXY=http://127.0.0.1:18849",
     "--memory=1400m", "--pids-limit=256", "--shm-size=384m",
     "--tmpfs", "/home/ltx:uid=32177,gid=32177,mode=0700,size=192m",
     "--tmpfs", "/tmp:rw,nosuid,nodev,size=300m",
     "--env", "AGENT_BROWSER_ALLOWED_DOMAINS=ltxlib.dpdns.org,challenges.cloudflare.com",
-    "-i", "local/ltxlib-session:1",
+    "-i", "local/ltxlib-session:2",
 ]
 
 

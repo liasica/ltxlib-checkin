@@ -122,21 +122,21 @@ h2 {
   font-weight: 550;
 }
 #password,
-#change-form input,
+:is(#change-form, #proxy-form) input,
 .solid {
   width: 100%;
   height: 46px;
   border-radius: 11px;
 }
 #password,
-#change-form input {
+:is(#change-form, #proxy-form) input {
   border: 1px solid #cedad4;
   background: #fbfcfb;
   font-size: 16px;
   padding: 0 13px;
 }
 #password::placeholder,
-#change-form input::placeholder {
+:is(#change-form, #proxy-form) input::placeholder {
   font-size: 14px;
   color: #8a9991;
 }
@@ -214,8 +214,7 @@ footer,
 }
 .icon:not(:disabled):hover,
 #today:hover,
-#renew-status:hover,
-#renew:hover {
+.settings button:hover {
   background: #edf3ef;
   color: #095748;
 }
@@ -368,14 +367,12 @@ footer,
 .settings strong {
   font-weight: 550;
 }
-#renew-status,
-#renew {
+.settings button {
   color: var(--accent);
   padding: 6px 4px 6px 10px;
   margin-right: -5px;
 }
-#renew-status svg,
-#renew svg {
+.settings button svg {
   width: 15px;
 }
 .calendar {
@@ -939,17 +936,17 @@ li {
 #change-password:hover {
   background: #edf3ef;
 }
-#change-form label {
+:is(#change-form, #proxy-dialog) label {
   display: block;
   font-weight: 550;
   margin-top: 15px;
 }
-#change-form input {
+:is(#change-form, #proxy-form) input {
   display: block;
   margin-top: 6px;
   font-weight: 400;
 }
-#change-form p {
+:is(#change-form, #proxy-dialog) p {
   font-size: 13px;
 }
 @media (max-width: 600px) {
@@ -975,6 +972,60 @@ li {
   color: var(--accent);
   font-weight: 550;
 }
-#renew-dialog {
+#renew-dialog,
+#proxy-dialog {
   max-height: 92dvh;
+}
+#proxy-dialog {
+  width: min(448px, 92vw);
+}
+.proxy-summary {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#proxy-refresh {
+  color: var(--accent);
+}
+#proxy-refresh svg {
+  width: 16px;
+}
+.proxy-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+#node {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+#proxy-apply {
+  padding: 0 16px;
+  color: var(--forest);
+  background: #e9f3ec;
+  font-weight: 600;
+}
+#proxy-form {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+}
+#proxy-updated,
+#proxy-checked,
+#proxy-form p {
+  margin-top: 6px;
+}
+#proxy-save {
+  margin-top: 18px;
+}
+#proxy-message {
+  color: var(--accent);
+}
+#proxy-message.warn {
+  color: #b34f2e;
+}
+#proxy-message:empty {
+  display: none;
 }

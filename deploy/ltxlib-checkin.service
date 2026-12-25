@@ -1,7 +1,7 @@
 [Unit]
 Description=LTXLib 每日签到
-Wants=network-online.target
-After=network-online.target
+Wants=network-online.target ltxlib-proxy.service
+After=network-online.target ltxlib-proxy.service
 StartLimitIntervalSec=6h
 StartLimitBurst=3
 
@@ -26,4 +26,6 @@ PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
 LimitCORE=0

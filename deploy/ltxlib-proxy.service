@@ -1,0 +1,28 @@
+[Unit]
+Description=LTX 签到专用代理
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ltx-proxy
+Group=ltx-console
+UMask=0077
+RuntimeDirectory=ltxlib-proxy
+RuntimeDirectoryMode=0750
+StateDirectory=ltxlib-proxy
+StateDirectoryMode=0700
+LoadCredentialEncrypted=proxy-key:/etc/credstore.encrypted/ltxlib-proxy-key
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/ltxlib-proxy
+Restart=always
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

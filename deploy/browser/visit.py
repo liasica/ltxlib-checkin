@@ -37,32 +37,39 @@ def visit(session):
     while time.monotonic() < deadline:
         state = browser("eval", """JSON.stringify({
           ready: performance.getEntriesByType('resource').some(r =>
-            r.name === location.origin + '/api/auth/me' && r.responseStatus === 200),
+            [location.origin + '/api/auth/me', location.origin + '/api/items'].includes(r.name.split('?')[0])
+            && r.responseStatus === 200),
           failed: Array.from(document.querySelectorAll('button')).some(b =>
             ['Retry', '重试'].includes(b.innerText.trim()) && !b.disabled)
         })""")
         status = json.loads(state)
         if isinstance(status, str):
             status = json.loads(status)
+        if status["failed"]:
+            return "interaction"
         if status["ready"]:
             if not session:
                 return "ready"
             cookies = json.loads(browser("cookies", "get", "--json"))["data"]["cookies"]
-            return {
+            received = {
                 c["name"]: c["value"] for c in cookies
                 if c["name"] in ("ltx_pass", "ltx_u") and c["domain"] == HOST
                 and c["path"] == "/" and c["secure"] and c["httpOnly"]
             }
-        if status["failed"]:
-            return "interaction"
+            if set(received) == {"ltx_u", "ltx_pass"}:
+                return received
         time.sleep(2)
     return "interaction"
 
 
 if __name__ == "__main__":
+    tunnel = subprocess.Popen([
+        "socat", "TCP4-LISTEN:18849,bind=127.0.0.1,reuseaddr,fork", "UNIX-CONNECT:/run/ltx-egress.sock",
+    ], stderr=subprocess.DEVNULL)
     try:
         print(json.dumps(visit(json.load(sys.stdin))))
     except (ValueError, KeyError, RuntimeError, TypeError, OSError, subprocess.SubprocessError):
         print(json.dumps("unavailable"))
     finally:
+        tunnel.terminate()
         subprocess.run(["agent-browser", "close"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)

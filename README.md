@@ -1,6 +1,6 @@
 # LTX 每日签到
 
-单账号的签到服务和记录控制台，使用 Python、SQLite、Nginx 与 systemd。控制台支持按日期和结果查看记录、展开同日的多次检查、查看会话状态及修改访问密码。
+单账号的签到服务和记录控制台，使用 Python、SQLite、Nginx 与 systemd。控制台支持按日期和结果查看记录、展开同日的多次检查、查看会话状态、管理代理订阅及修改访问密码。
 
 ## 运行规则
 
@@ -10,23 +10,37 @@
 - 记录时间是服务器检查时间。月历和本月签到天数来自本地历史，累计签到次数和贡献值来自网站。
 - 控制台使用独立的密码与登录会话。改密需要当前密码，修改后其他设备的会话失效。
 
+## 代理订阅
+
+在控制台的「代理订阅」中粘贴 HTTPS 订阅链接并选择「保存并启用」。支持纯文本或 Base64 编码的 VLESS 链接列表，传输方式为 WebSocket 和 TLS。订阅地址须直接返回内容，最多 2 MB、512 个可用节点。控制台显示节点名称、刷新时间和最近一次连通测试时间，链接仅可替换。
+
+- 新订阅默认测试首个符合格式要求的节点。选择其他节点后点击「切换」。服务先通过候选节点与原站建立 TLS 连接，证书验证通过后启用。下载或验证失败时保留原配置。
+- 服务每 24 小时重新拉取订阅，按节点名称匹配当前选择。自动刷新失败时每小时重试，也可手动刷新。
+- 签到和会话核验只连接本机的 HTTP 代理。续期浏览器在独立的无外网容器中运行，通过 Unix 套接字连接该代理。代理仅转发网站和验证域名的 HTTPS 请求，代理不可用时请求失败。
+- 代理服务从服务器直接获取订阅，连接节点。链接和节点凭据加密保存在 `/var/lib/ltxlib-proxy/subscription.enc`，密钥由 systemd 加载。
+
 ## 安装
 
-以下命令在使用 systemd 的 Ubuntu 26.04 上执行。服务端需要 Python 3.14、Requests、Cryptography、Flask、Gunicorn、Docker、Git 和 Nginx。需要已配置的域名及 HTTPS 证书。使用管理员账号，在仓库根目录运行。
+以下命令在使用 systemd 的 Ubuntu 26.04 上执行。服务端需要 Python 3.14、Requests、Cryptography、Flask、Gunicorn、Docker、Git、socat、Xray 和 Nginx。需要已配置的域名及 HTTPS 证书。使用管理员账号，在仓库根目录运行。请先下载并校验适用于服务器架构的 [Xray v26.12.22](https://github.com/XTLS/Xray-core/releases/tag/v26.12.22)，将解压后的可执行文件放在 `/tmp/xray`。
 
 ```sh
-apt-get install -y python3-requests python3-cryptography python3-flask gunicorn nginx git curl
+apt-get install -y python3-requests python3-cryptography python3-flask gunicorn nginx git curl socat
 useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin ltx-checkin
 useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin ltx-console
+useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin ltx-proxy
 install -d /etc/ltxlib-checkin /opt/ltxlib-checkin/releases/initial
 cp -R checkin.py console.py web /opt/ltxlib-checkin/releases/initial/
 ln -s initial /opt/ltxlib-checkin/releases/current
 install -d -m 700 -o ltx-console -g ltx-console /var/lib/ltxlib-console
 install -d -m 700 /etc/credstore.encrypted
+install -m 755 /tmp/xray /usr/local/libexec/ltxlib-xray
+install -m 755 deploy/proxy.py /usr/local/libexec/ltxlib-proxy
+python3 -c 'from cryptography.fernet import Fernet; import sys; sys.stdout.buffer.write(Fernet.generate_key())' |
+    systemd-creds encrypt --with-key=host --name=proxy-key - /etc/credstore.encrypted/ltxlib-proxy-key
 install -m 700 deploy/ltxlib-import /usr/local/sbin/
 install -m 700 deploy/auto-renew.py /usr/local/libexec/ltxlib-auto-renew
 install -m 644 deploy/ltxlib-*.service deploy/ltxlib-*.timer /etc/systemd/system/
-docker build -t local/ltxlib-session:1 deploy/browser
+docker build -t local/ltxlib-session:2 deploy/browser
 systemctl daemon-reload
 ```
 
@@ -45,7 +59,10 @@ python3 -c 'import json,secrets,sys; print(json.dumps(dict(domain=sys.argv[1],ke
 systemd-ask-password '设置控制台密码（12 至 128 个字符）' |
     runuser -u ltx-console -- env STATE_DIRECTORY=/var/lib/ltxlib-console \
     python3 -I /opt/ltxlib-checkin/releases/current/console.py --init-password
+systemctl enable --now ltxlib-proxy.service ltxlib-console.service
 ```
+
+登录控制台，配置代理订阅，确认节点连通测试通过。
 
 ### 绑定账号
 
@@ -58,7 +75,7 @@ systemd-ask-password '输入网站会话' |
 systemd-creds decrypt --name=session /etc/credstore.encrypted/ltxlib-checkin - |
     python3 -I /opt/ltxlib-checkin/releases/current/checkin.py --bind
 systemctl start ltxlib-checkin.service ltxlib-renew.service
-systemctl enable --now ltxlib-checkin.timer ltxlib-renew.timer ltxlib-console.service
+systemctl enable --now ltxlib-checkin.timer ltxlib-renew.timer
 ```
 
 如网站要求本人重新验证，完成验证后执行 `systemd-ask-password '输入网站会话' | /usr/local/sbin/ltxlib-import`。脚本先校验账号，再更新凭据并检查当日状态。macOS 用户也可手动使用 `deploy/ltxlib-renew` 导入剪贴板中的 Netscape 格式 Cookie，SSH 主机由 `LTX_SSH_HOST` 指定，默认是 `ltx-host`。
@@ -77,10 +94,10 @@ systemctl enable --now ltxlib-checkin.timer ltxlib-renew.timer ltxlib-console.se
 ```sh
 systemctl list-timers 'ltxlib-*'
 journalctl -u ltxlib-checkin.service -u ltxlib-renew.service -n 30 --no-pager
-systemctl status ltxlib-console.service --no-pager
+systemctl status ltxlib-console.service ltxlib-proxy.service --no-pager
 ```
 
-历史记录位于 `/var/lib/ltxlib-checkin/history.sqlite3`，控制台密码哈希与会话版本位于 `/var/lib/ltxlib-console/account.sqlite3`。网页只展示签到结果和验证状态。
+历史记录位于 `/var/lib/ltxlib-checkin/history.sqlite3`，控制台密码哈希与会话版本位于 `/var/lib/ltxlib-console/account.sqlite3`。
 
 ## 许可证
 

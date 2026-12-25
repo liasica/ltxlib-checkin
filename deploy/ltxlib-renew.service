@@ -1,7 +1,7 @@
 [Unit]
 Description=LTX 网站会话续期
-Wants=network-online.target
-After=network-online.target docker.service
+Wants=network-online.target ltxlib-proxy.service
+After=network-online.target ltxlib-proxy.service docker.service
 Requires=docker.service
 
 [Service]
@@ -13,4 +13,6 @@ ExecStart=/usr/bin/python3 -I /usr/local/libexec/ltxlib-auto-renew
 TimeoutStartSec=7min
 PrivateTmp=yes
 ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
 LimitCORE=0

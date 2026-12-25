@@ -35,6 +35,7 @@ function showLogin(message = '') {
   $('login-error').textContent = message
   $('login-form').reset()
   $('renew-dialog').close()
+  $('proxy-dialog').close()
   $('password-dialog').close()
   payload = null
   daily.clear()
@@ -80,6 +81,7 @@ function overview() {
     : (day(next) === today ? '今天' : day(next) === day(now + 86400) ? '明天' : day(next)) +
       ' ' +
       clock(next).slice(0, 5)
+  proxyLabel(payload.proxy)
   const renewal = payload.renewal
   const recent = records.find((row) => row.expiry)
   const expiry = renewal?.expiry && renewal.time > (recent?.created || 0) ? renewal.expiry : recent?.expiry
@@ -341,6 +343,115 @@ $('change-form').onsubmit = async (event) => {
   } finally {
     busy = submit.disabled = false
   }
+}
+
+let proxyState, proxyPoll, proxyPending, proxyController
+
+function proxyLabel(state) {
+  const button = $('proxy-label')
+  button.textContent = !state
+    ? '服务不可用'
+    : state.busy
+      ? '更新中'
+      : state.error
+        ? '更新失败'
+        : state.active
+          ? 'VLESS 已启用'
+          : '未配置'
+  button.classList.toggle('warn', !state || Boolean(state.error) || !state.active)
+}
+
+function proxyMessage(text, warn = false) {
+  $('proxy-message').textContent = text
+  $('proxy-message').classList.toggle('warn', warn)
+}
+
+function proxyControls(locked) {
+  $('node').disabled = $('proxy-refresh').disabled = locked || !proxyState?.active
+  $('proxy-apply').disabled = $('node').disabled || $('node').selectedIndex === proxyState?.selected
+  $('subscription').disabled = $('proxy-save').disabled = locked
+}
+
+function renderProxy(state) {
+  proxyState = state
+  proxyLabel(state)
+  $('proxy-state').textContent = state.active
+    ? 'VLESS 已启用 · ' + state.names.length + ' 个节点'
+    : '尚未配置'
+  $('proxy-updated').textContent = state.updated ? '上次刷新于 ' + stamp(state.updated) : ''
+  $('proxy-checked').textContent = state.checked ? 'TLS 连接测试通过 · ' + stamp(state.checked) : ''
+  $('node').replaceChildren(
+    ...state.names.map((name, i) => new Option((i === state.selected ? '当前 · ' : '') + name, i)),
+  )
+  if (state.active) $('node').selectedIndex = state.selected
+  else $('node').add(new Option('暂无节点'))
+  $('subscription').placeholder = state.active ? '已保存，输入新的 HTTPS 链接可替换' : '输入 HTTPS 订阅链接'
+  proxyControls(state.busy)
+  if (state.busy) {
+    proxyMessage('正在检查订阅和节点连通性…')
+    proxyPoll = setTimeout(() => proxyRequest(), 1200)
+  } else {
+    if (state.error) proxyMessage(state.error + (state.active ? '。继续使用原配置。' : ''), true)
+    else proxyMessage(proxyPending || '')
+    proxyPending = ''
+  }
+}
+
+async function proxyRequest(command) {
+  clearTimeout(proxyPoll)
+  proxyControls(true)
+  const dialog = $('proxy-dialog')
+  const controller = proxyController
+  try {
+    const response = await fetch('/api/proxy', {
+      method: command ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: command ? JSON.stringify(command) : undefined,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+    })
+    if (response.status === 401) return showLogin('登录已失效，请重新登录')
+    const data = await response.json()
+    if (!dialog.open || controller.signal.aborted) return
+    if (!response.ok) {
+      proxyMessage(data.error || '操作失败，请稍后重试', true)
+      proxyControls(response.status === 503)
+      return
+    }
+    if (command)
+      proxyPending = { save: '订阅已保存', select: '已切换节点', refresh: '订阅已刷新' }[command.action]
+    renderProxy(data)
+  } catch {
+    if (!controller.signal.aborted) proxyMessage('连接失败，请关闭后重新打开代理订阅', true)
+  }
+}
+
+$('proxy').onclick = () => {
+  proxyController = new AbortController()
+  $('proxy-dialog').showModal()
+  $('proxy-state').textContent = '正在读取订阅…'
+  proxyRequest()
+}
+$('close-proxy').onclick = () => $('proxy-dialog').close()
+$('proxy-dialog').onclose = () => {
+  proxyController.abort()
+  clearTimeout(proxyPoll)
+  proxyState = null
+  proxyPending = ''
+  $('proxy-form').reset()
+  $('node').replaceChildren()
+  $('proxy-updated').textContent = $('proxy-checked').textContent = ''
+  proxyMessage('')
+}
+$('node').onchange = () => proxyControls(false)
+$('proxy-apply').onclick = () =>
+  proxyRequest({ action: 'select', index: $('node').selectedIndex, updated: proxyState.updated })
+$('proxy-refresh').onclick = () => proxyRequest({ action: 'refresh' })
+$('proxy-form').onsubmit = (event) => {
+  event.preventDefault()
+  const url = $('subscription').value.trim()
+  if (!url.toLowerCase().startsWith('https://')) return proxyMessage('请输入 HTTPS 订阅链接', true)
+  $('subscription').value = ''
+  proxyRequest({ action: 'save', url })
 }
 
 function selectMonth(offset) {
